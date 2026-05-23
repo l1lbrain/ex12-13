@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+    --color-btn-primary: #4f46e5;
+}
+
+button {
+    cursor: pointer;
+}
