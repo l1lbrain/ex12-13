@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import Navbar from '../components/Navbar';
-import { API_BASE } from '../config/api';
+import { adminApi } from '../config/api';
 // import { useLocation, useNavigate } from 'react-router';
 
 const Products = () => {
   const [products, setProducts] = useState([]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selected, setSelected] = useState(null);
   // const location = useLocation();
@@ -14,18 +13,46 @@ const Products = () => {
   // const username = state?.username;
   // const navigate = useNavigate();
 
-  const [form, setForm] = useState({ productCode: '', name: '', price: 0, quantity: 0, categoryId: 1, warehouseId: 1 });
+  const [categoriesList, setCategoriesList] = useState([]);
+  const [warehousesList, setWarehousesList] = useState([]);
+
+  const [form, setForm] = useState({ productCode: '', name: '', price: 0, quantity: 0, categoryId: '', warehouseId: '' });
 
   const loadProducts = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/products?page=${page}&size=10`);
+      const res = await adminApi.get(`/products?page=${page}&size=10`);
       setProducts(res.data.content);
       setTotalPages(res.data.totalPages);
     } catch (err) { console.error(err); }
   };
 
+  const loadMetadata = async () => {
+    try {
+      const [catRes, whRes] = await Promise.all([
+        adminApi.get('/categories'),
+        adminApi.get('/warehouses')
+      ]);
+
+      const cats = catRes.data.content || [];
+      const whs = whRes.data.content || [];
+
+      setCategoriesList(cats);
+      setWarehousesList(whs);
+
+      // Gán ID của phần tử đầu tiên làm mặc định ban đầu cho form (Tránh lỗi id bị nhảy số)
+      setForm(prev => ({
+        ...prev,
+        categoryId: cats[0]?.id || '',
+        warehouseId: whs[0]?.id || ''
+      }));
+    } catch (err) {
+      console.error("Lỗi khi tải danh mục hoặc kho hàng:", err);
+    }
+  };
+
   // useEffect(() => { loadProducts(); }, [page]);
 
+  // Load sản phẩm 
   useEffect(() => {
   const fetchData = async () => {
     await loadProducts();
@@ -33,14 +60,22 @@ const Products = () => {
   fetchData();
 }, [page]);
 
+  useEffect(() => {
+  const fetchMetaData = async () => {
+    await loadMetadata();
+  };
+  fetchMetaData();
+}, []);
+
+
   const handleSave = async (e) => {
     e.preventDefault();
     try {
       if (selected) {
-        await axios.put(`${API_BASE}/products/${selected.id}`, form);
+        await adminApi.put(`/products/${selected.id}`, form);
         alert('Cập nhật thành công!');
       } else {
-        await axios.post(`${API_BASE}/products`, form);
+        await adminApi.post('/products', form);
         alert('Thêm mới thành công!');
       }
       resetForm();
@@ -51,7 +86,7 @@ const Products = () => {
   const handleDelete = async (id) => {
     if (window.confirm('Bạn chắc chắn muốn xóa sản phẩm này?')) {
       try {
-        await axios.delete(`${API_BASE}/products/${id}`);
+        await adminApi.delete(`/products/${id}`);
         alert('Xóa thành công!');
         loadProducts();
       } catch (err) { console.error(err); alert('Không thể xóa!'); }
@@ -60,7 +95,20 @@ const Products = () => {
 
   const resetForm = () => {
     setSelected(null);
-    setForm({ productCode: '', name: '', price: 0, quantity: 0, categoryId: 1, warehouseId: 1 });
+    setForm({ productCode: '', name: '', price: 0, quantity: 0, categoryId: categoriesList[0]?.id || '', warehouseId: warehousesList[0]?.id || '' });
+  };
+
+  const handleEditSelect = (p) => {
+    setSelected(p);
+    setForm({
+      productCode: p.productCode,
+      name: p.name,
+      price: p.price,
+      quantity: p.quantity,
+      // Nếu API trả về nguyên object category/warehouse, ta lấy .id, ngược lại giữ nguyên p.categoryId
+      categoryId: p.category?.id || p.categoryId || categoriesList[0]?.id || '',
+      warehouseId: p.warehouse?.id || p.warehouseId || warehousesList[0]?.id || ''
+    });
   };
 
   return (
@@ -177,7 +225,7 @@ const Products = () => {
                     <td className="p-3 text-emerald-600 font-medium">${p.price}</td>
                     <td className="p-3">{p.quantity}</td>
                     <td className="p-3 text-center space-x-2">
-                      <button onClick={() => { setSelected(p); setForm(p); }} className="bg-amber-500 text-white px-2.5 py-1 rounded text-xs hover:bg-amber-600">Sửa / Xem</button>
+                      <button onClick={() => handleEditSelect(p)} className="bg-amber-500 text-white px-2.5 py-1 rounded text-xs hover:bg-amber-600">Sửa / Xem</button>
                       <button onClick={() => handleDelete(p.id)} className="bg-red-500 text-white px-2.5 py-1 rounded text-xs hover:bg-red-600">Xóa</button>
                     </td>
                   </tr>
@@ -188,9 +236,9 @@ const Products = () => {
 
           {/* THANH PHÂN TRANG */}
           <div className="mt-6 flex justify-between items-center bg-slate-50 p-3 rounded border">
-            <button disabled={page === 0} onClick={() => setPage(p => p - 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Trước</button>
-            <span className="text-sm font-medium">Trang {page + 1} / {totalPages}</span>
-            <button disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Sau</button>
+            <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Trước</button>
+            <span className="text-sm font-medium">Trang {page} / {totalPages}</span>
+            <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Sau</button>
           </div>
         </div>
 
@@ -215,6 +263,22 @@ const Products = () => {
                 <label className="block text-slate-600 mb-1 font-medium">Số lượng</label>
                 <input type="number" value={form.quantity} onChange={e => setForm({...form, quantity: parseInt(e.target.value)})} required className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" />
               </div>
+            </div>
+            <div>
+              <label className="block text-slate-600 mb-1 font-medium">Danh mục</label>
+              <select value={form.categoryId} onChange={e => setForm({...form, categoryId: e.target.value})} required className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                {categoriesList.map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-600 mb-1 font-medium">Vị trí kho</label>
+              <select value={form.warehouseId} onChange={e => setForm({...form, warehouseId: e.target.value})} required className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                {warehousesList.map(wh => (
+                  <option key={wh.id} value={wh.id}>{wh.name} ({wh.location})</option>
+                ))}
+              </select>
             </div>
             <div className="pt-2 space-y-2">
               <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded transition-colors">Lưu lại</button>

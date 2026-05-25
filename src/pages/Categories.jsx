@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import Navbar from '../components/Navbar';
-import { API_BASE } from '../config/api';
+import { adminApi } from '../config/api';
 // import { useLocation, useNavigate } from 'react-router';
 
 const Categories = () => {
   const [categories, setCategories] = useState([]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selected, setSelected] = useState(null);
   // const location = useLocation();
@@ -18,7 +17,7 @@ const Categories = () => {
 
   const loadCategories = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/categories?page=${page}&size=10`);
+      const res = await adminApi.get(`/categories?page=${page}&size=10`);
       setCategories(res.data.content);
       setTotalPages(res.data.totalPages);
     } catch (err) { console.error(err); }
@@ -37,10 +36,10 @@ useEffect(() => {
     e.preventDefault();
     try {
       if (selected) {
-        await axios.put(`${API_BASE}/categories/${selected.id}`, form);
+        await adminApi.put(`/categories/${selected.id}`, form);
         alert('Cập nhật thành công!');
       } else {
-        await axios.post(`${API_BASE}/categories`, form);
+        await adminApi.post('/categories', form);
         alert('Thêm mới thành công!');
       }
       resetForm();
@@ -51,7 +50,7 @@ useEffect(() => {
   const handleDelete = async (id) => {
     if (window.confirm('Bạn chắc chắn muốn xóa danh mục này?')) {
       try {
-        await axios.delete(`${API_BASE}/categories/${id}`);
+        await adminApi.delete(`/categories/${id}`);
         alert('Xóa thành công!');
         loadCategories();
       } catch (err) { console.error(err); alert('Không thể xóa!'); }
@@ -181,9 +180,9 @@ useEffect(() => {
 
           {/* PHÂN TRANG */}
           <div className="mt-6 flex justify-between items-center bg-slate-50 p-3 rounded border">
-            <button disabled={page === 0} onClick={() => setPage(p => p - 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Trước</button>
-            <span className="text-sm font-medium">Trang {page + 1} / {totalPages}</span>
-            <button disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Sau</button>
+            <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Trước</button>
+            <span className="text-sm font-medium">Trang {page} / {totalPages}</span>
+            <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-3 py-1 bg-white border rounded shadow-sm text-sm disabled:opacity-50">Sau</button>
           </div>
         </div>
 
