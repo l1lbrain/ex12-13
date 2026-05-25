@@ -1,15 +1,15 @@
-import { useContext } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { AuthContext } from '../context/AuthContext';
-import { useEffect } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { login } from '../store/authSlice';
 
 const Login = () => {
   const [usernameInput, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
-
-  const {login, username} = useContext(AuthContext);
+  const dispatch = useDispatch();
+  
+  const username = useSelector((state) => state.auth.username);
 
   useEffect(() => {
     if (username) {
@@ -21,9 +21,8 @@ const Login = () => {
     e.preventDefault();
     if (usernameInput === 'admin') {
       alert('Đăng nhập thành công!');
-      login(usernameInput); 
+      dispatch(login(usernameInput)); 
       navigate('/products'); 
-      // navigate('/products', { state: { username } });
     } else {
       alert('Bạn không có quyền truy cập!');
     }
@@ -43,7 +42,7 @@ const Login = () => {
           <input type="password" value={password} onChange={e => setPassword(e.target.value)} required 
             className="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
-        <button type="submit" className="w-full bg-btn-primary text-white font-bold py-2 rounded transition-colors cursor-pointer">
+        <button type="submit" className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded transition-colors cursor-pointer">
           Đăng nhập
         </button>
       </form>
